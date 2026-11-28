@@ -11,9 +11,9 @@ import {
   RequestProps,
 } from './base'
 import { Config } from '../../config'
-import Url from 'url'
 import { isNotEmptyObject } from '../util'
 import { HyundaiEuropeAuth } from './hyundai-europe-auth'
+import { KiaEuropeAuth } from './kia-europe-auth'
 import { europeCarStatus } from './europe-status'
 import { UserFacingError } from '../user-error'
 
@@ -38,11 +38,9 @@ function invalidDeviceResponse(data: any): boolean {
 
 interface APIConfig {
   apiDomain: string
-  newApiDomain?: string
   apiPort: number
   appId: string
   authCfb: string
-  authBasic: string
   authHost: string
   clientId: string
   pushType: string
@@ -54,19 +52,15 @@ const API_CONFIG: Record<string, APIConfig> = {
     apiPort: 8080,
     appId: '014d2225-8495-4735-812d-2616334fd15d',
     authCfb: 'RFtoRq/vDXJmRndoZaZQyfOot7OrIqGVFj96iY2WL3yyH5Z/pUvlUhqmCxD2t+D65SQ=',
-    authBasic:
-      'Basic NmQ0NzdjMzgtM2NhNC00Y2YzLTk1NTctMmExOTI5YTk0NjU0OktVeTQ5WHhQekxwTHVvSzB4aEJDNzdXNlZYaG10UVI5aVFobUlGampvWTRJcHhzVg==',
     authHost: 'idpconnect-eu.hyundai.com',
     clientId: '6d477c38-3ca4-4cf3-9557-2a1929a94654',
     pushType: 'GCM',
   },
   kia: {
     apiDomain: 'prd.eu-ccapi.kia.com',
-    newApiDomain: 'cci-api-eu.kia.com',
     apiPort: 8080,
     appId: 'a2b8469b-30a3-4361-8e13-6fceea8fbe74',
     authCfb: 'wLTVxwidmH8CfJYBWSnHD6E0huk0ozdiuygB4hLkM5XCgzAL1Dk5sE36d/bx5PFMbZs=',
-    authBasic: 'Basic ZmRjODVjMDAtMGEyZi00YzY0LWJjYjQtMmNmYjE1MDA3MzBhOnNlY3JldA==',
     authHost: 'idpconnect-eu.kia.com',
     clientId: 'fdc85c00-0a2f-4c64-bcb4-2cfb1500730a',
     pushType: 'APNS',
@@ -76,11 +70,9 @@ const API_CONFIG: Record<string, APIConfig> = {
 const MOCK_API = false
 
 export class BluelinkEurope extends Bluelink {
-  private lang = 'en' // hard-code to en as the language doesnt appear to matter from an API perspective.
   private apiConfig: APIConfig
   private controlToken: ControlToken | undefined
   private europeccs2: number | undefined
-  private additionalAuthHeaders: Record<string, string>
   private deviceRegistrationPromise: Promise<void> | undefined
 
   constructor(config: Config, statusCheckInterval?: number) {
@@ -98,19 +90,6 @@ export class BluelinkEurope extends Bluelink {
       offset: this.getTimeZone().slice(0, 3),
       'ccsp-service-id': this.apiConfig.clientId,
       'ccsp-application-id': this.apiConfig.appId,
-    }
-    this.additionalAuthHeaders = {
-      'client-id': 'com.kia.oneapp.eu',
-      'client-name': 'Kia',
-      'client-os-code': 'AOS',
-      'client-os-version': '36',
-      'client-version': '1.0.13',
-      'User-Agent': 'Ktor client',
-      'Accept-Language': 'en-GB',
-      'Accept-Charset': 'UTF-8',
-      Accept: 'application/json',
-      timezone: this.getTimeZoneFull(),
-      locale: 'GB',
     }
     this.authIdHeader = 'ccsp-device-id'
     this.authHeader = 'Authorization'
@@ -209,20 +188,6 @@ export class BluelinkEurope extends Bluelink {
   protected async login(): Promise<BluelinkTokens | undefined> {
     if (this.config.manufacturer === 'hyundai') return await this.HyundaiLogin()
 
-    // reset session - get initial cookies
-    const respReset = await this.request({
-      url: `${this.apiDomain}/api/v1/user/oauth2/authorize?response_type=code&state=test&client_id=${this.apiConfig.clientId}&redirect_uri=${this.apiDomain}/api/v1/user/oauth2/redirect&lang=${this.lang}`,
-      noAuth: true,
-      notJSON: true,
-      validResponseFunction: this.requestResponseValid,
-    })
-
-    if (!this.requestResponseValid(respReset.resp, respReset.json).valid) {
-      const error = `Failed to reset session ${JSON.stringify(respReset.resp)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      throw Error(error)
-    }
-
     return await this.KiaLogin()
   }
 
@@ -242,7 +207,7 @@ export class BluelinkEurope extends Bluelink {
       const webview = new WebView()
       webview.shouldAllowRequest = (request) => {
         if (!request.url.startsWith(callback_url)) return true
-        // we have been redirected to the callback URL - return URL and update webview to a success page
+        // The callback starts the token exchange; sign-in is still in progress.
         resolve(request.url)
         webview.loadHTML(
           `
@@ -251,7 +216,7 @@ export class BluelinkEurope extends Bluelink {
           <body style="background-color:#1c1c1e;">
 
           <center>
-          <h1 style="color: white; font-family: Arial, Helvetica; font-size: xxx-large;">Login Successful</h1>
+          <h1 style="color: white; font-family: Arial, Helvetica; font-size: xxx-large;">Finishing sign-in</h1>
           <p style="color: white; font-family: Arial, Helvetica; font-size: xx-large;">This screen should auto-close, if not please close window.</p>
           </center>
 
@@ -271,74 +236,13 @@ export class BluelinkEurope extends Bluelink {
     })
   }
 
-  protected async KiaDeviceRegistration(tokens: BluelinkTokens): Promise<boolean | undefined> {
-    if (!tokens || !tokens.additionalTokens || !isNotEmptyObject(tokens.additionalTokens)) {
-      if (this.config.debugLogging) this.logger.log('Cannot init session - no additional tokens')
-      return undefined
-    }
-
-    const resp = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v1/notifications/bases/devices`,
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      data: JSON.stringify({
-        appToken: `${this.genRanHex(22)}:${this.genRanHex(44)}_${this.genRanHex(11)}_${this.genRanHex(62)}`,
-        deviceToken: UUID.string(),
-        providerType: 'AOS',
-        deviceModel: 'sdk_gphone64_arm64',
-        deviceOsVer: '36',
-        deviceAppVer: '1.0.11',
-      }),
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(resp.resp, resp.json).valid) {
-      const error = `Failed to perform device registration ${JSON.stringify(resp.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-
-    const deviceId = resp.json.deviceId
-
-    const respLang = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v1/notifications/settings/preferences/language`,
-      method: 'PUT',
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      data: JSON.stringify({
-        deviceId: deviceId,
-        countryCd: 'GB',
-        langCd: 'en',
-      }),
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(respLang.resp, respLang.json).valid) {
-      const error = `Failed to perform device registration lang ${JSON.stringify(respLang.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-
-    return true
+  private kiaAuthClient(): KiaEuropeAuth {
+    return new KiaEuropeAuth((props) => this.request(props), this.getTimeZoneFull())
   }
 
   protected async KiaLogin(): Promise<BluelinkTokens | undefined> {
+    const deviceId = this.cache?.token?.authId || (await this.getDeviceId())
+    if (!deviceId) throw new UserFacingError('Could not register a Kia device for login. Try again later.')
     const authUrl =
       `https://${this.apiConfig.authHost}/auth/api/v2/user/oauth2/authorize?` +
       [
@@ -346,7 +250,6 @@ export class BluelinkEurope extends Bluelink {
         `redirect_uri=https://oneapp.kia.com/redirect`,
         'response_type=code',
         'scope=account.token.transfer%20account.id.generate%20account.puid.userinfos%20account.userinfo%20read%20account.userinfos%20puid%20email%20name%20mobileNum%20birthdate%20lang%20country%20signUpDate%20gender%20nationInfo%20certProfile%20offline',
-        'response_type=code',
         'state=hmgoneapp',
         'ui_locales=en-GB',
       ].join('&')
@@ -354,216 +257,20 @@ export class BluelinkEurope extends Bluelink {
     // open webview for user to login - which handles detecting login, settings webview to authURL and finally detecting the redirectURL and returning
     const callback_url = (await this.loginWithWebview(authUrl, 'https://oneapp.kia.com/redirect')) as string
 
-    // extract code from callback URL
-    const codeParams = Url.parse(callback_url, true).query
-    const code = codeParams.code
-    if (!code) {
-      const error = `Failed to extract code from redirect ${callback_url}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined // likely username or password incorrect
-    }
-
-    // swap code for tokens
-    const respTokens = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v1/auth/token?code=${code}`,
-      method: 'POST',
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-      },
-    })
-
-    if (!this.requestResponseValid(respTokens.resp, respTokens.json).valid) {
-      const error = `Failed to login ${JSON.stringify(respTokens.resp)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      throw Error(error)
-    }
-
-    // this causes the script to restart to dismiss the webview if this happens on first load
+    const tokens = await this.kiaAuthClient().completeLogin(callback_url, deviceId)
+    // Restart after the session is saved to dismiss the sign-in WebView.
     this.loginRequiredWebview = true
-
-    const tokens = {
-      accessToken: '', // set in tokenExchange
-      refreshToken: '', // there is no single refresh token - we use additionalTokens for this
-      expiry: Math.floor(Date.now() / 1000) + Number(respTokens.json.expiresIn), // we only get a expireIn not a actual date
-      authId: await this.getDeviceId(),
-      additionalTokens: {
-        access: respTokens.json.accessToken,
-        refresh: respTokens.json.refreshToken,
-        exchangeableAccess: respTokens.json.exchangeableAccessToken,
-        exchangeableRefresh: respTokens.json.exchangeableRefreshToken,
-        nonCcsToken: respTokens.json.nonCcsToken,
-        nonCcsRefreshToken: respTokens.json.nonCcsRefreshToken,
-        idToken: respTokens.json.idToken,
-      },
-    }
-
-    await this.KiaDeviceRegistration(tokens)
-    await this.initKiaSession(tokens)
-    return await this.tokenExchange(tokens)
-  }
-
-  protected async initKiaSession(tokens: BluelinkTokens): Promise<boolean | undefined> {
-    if (!tokens || !tokens.additionalTokens || !isNotEmptyObject(tokens.additionalTokens)) {
-      if (this.config.debugLogging) this.logger.log('Cannot init session - no additional tokens')
-      return undefined
-    }
-
-    const resp = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/oneapp/api/v1/initialize`,
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(resp.resp, resp.json).valid) {
-      const error = `Failed to init session ${JSON.stringify(resp.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-
-    const respVehicle = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/oneapp/api/v1/initialize/vehicle`,
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(respVehicle.resp, respVehicle.json).valid) {
-      const error = `Failed to init vehicle session ${JSON.stringify(respVehicle.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-
-    return true
-  }
-
-  protected async tokenExchange(tokens: BluelinkTokens): Promise<BluelinkTokens | undefined> {
-    if (!tokens || !tokens.additionalTokens || !isNotEmptyObject(tokens.additionalTokens)) {
-      if (this.config.debugLogging) this.logger.log('Cannot exchange tokens - no additional tokens')
-      return undefined
-    }
-
-    if (this.config.debugLogging) this.logger.log('Exchanging tokens using new method')
-
-    const respToken = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v1/auth/token-exchange?serviceType=CCS`,
-      method: 'POST',
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(respToken.resp, respToken.json).valid) {
-      const error = `Token Exchange Failed: ${JSON.stringify(respToken.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-    // use existing expiry
-    tokens.accessToken = `Bearer ${respToken.json.accessToken}`
-
-    const respCar = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v1/vehicle/available-vehicles?detail=false`,
-      noAuth: true,
-      disableAdditionalHeaders: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        ...this.additionalAuthHeaders,
-        'app-request-id': UUID.string(),
-        Authentication: tokens.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${tokens.additionalTokens['access'] || ''}`,
-        'exchangeable-token': tokens.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': tokens.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (!this.requestResponseValid(respCar.resp, respCar.json).valid) {
-      const error = `car Failed: ${JSON.stringify(respCar.json)} request ${JSON.stringify(this.debugLastRequest)}`
-      if (this.config.debugLogging) this.logger.log(error)
-      return undefined
-    }
-
     return tokens
   }
 
   protected async newRefreshTokens(): Promise<BluelinkTokens | undefined> {
-    if (!this.cache || !this.cache.token.additionalTokens || !isNotEmptyObject(this.cache.token.additionalTokens)) {
-      if (this.config.debugLogging) this.logger.log('No additional tokens - cannot refresh')
+    if (!this.cache) return undefined
+    try {
+      return await this.kiaAuthClient().refresh(this.cache.token)
+    } catch (error) {
+      if (this.config.debugLogging) this.logger.log(String(error))
       return undefined
     }
-
-    if (this.config.debugLogging) this.logger.log('Refreshing tokens using new method')
-
-    // token refresh API call
-    const respTokens = await this.request({
-      url: `https://${this.apiConfig.newApiDomain}/domain/api/v2/auth/token-refresh`,
-      data: JSON.stringify({
-        accessToken: this.cache.token.additionalTokens['access'],
-        refreshToken: this.cache.token.additionalTokens['refresh'],
-        exchangeableAccessToken: this.cache.token.additionalTokens['exchangeableAccess'],
-        exchangeableRefreshToken: this.cache.token.additionalTokens['exchangeableRefresh'],
-        nonCcsToken: this.cache.token.additionalTokens['nonCcsToken'],
-        nonCcsRefreshToken: this.cache.token.additionalTokens['nonCcsRefreshToken'],
-      }),
-      noAuth: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        'client-id': 'com.kia.oneapp.eu',
-        Authentication: this.cache.token.additionalTokens['idToken'] || '',
-        Authorization: `Bearer ${this.cache.token.additionalTokens['access'] || ''}`,
-        'exchangeable-token': this.cache.token.additionalTokens['exchangeableAccess'] || '',
-        'non-ccs-token': this.cache.token.additionalTokens['nonCcsToken'] || '',
-      },
-    })
-
-    if (this.requestResponseValid(respTokens.resp, respTokens.json).valid) {
-      return this.tokenExchange({
-        accessToken: '', // set in tokenExchange
-        refreshToken: '', // there is no single refresh token - we use additionalTokens for this
-        expiry: Math.floor(Date.now() / 1000) + Number(respTokens.json.expiresIn), // we only get a expireIn not a actual date
-        authId: await this.getDeviceId(),
-        additionalTokens: {
-          access: respTokens.json.accessToken,
-          refresh: respTokens.json.refreshToken,
-          exchangeableAccess: respTokens.json.exchangeableAccessToken,
-          exchangeableRefresh: respTokens.json.exchangeableRefreshToken,
-          nonCcsToken: respTokens.json.nonCcsToken,
-          nonCcsRefreshToken: respTokens.json.nonCcsRefreshToken,
-          idToken: respTokens.json.idToken,
-        },
-      })
-    }
-
-    const error = `Refresh Failed: ${JSON.stringify(respTokens.json)} request ${JSON.stringify(this.debugLastRequest)}`
-    if (this.config.debugLogging) this.logger.log(error)
-    return undefined
   }
 
   protected async refreshTokens(): Promise<BluelinkTokens | undefined> {
@@ -577,45 +284,7 @@ export class BluelinkEurope extends Bluelink {
       }
     }
 
-    if (this.cache && this.cache.token.additionalTokens) {
-      return await this.newRefreshTokens()
-    }
-
-    if (!this.cache.token.refreshToken) {
-      if (this.config.debugLogging) this.logger.log('No refresh token - cannot refresh')
-      return undefined
-    }
-
-    if (this.config.debugLogging) this.logger.log('Refreshing tokens')
-    const resp = await this.request({
-      url: `${this.apiDomain}/api/v1/user/oauth2/token`,
-      data: [
-        `client_id=${this.apiConfig.clientId}`,
-        'grant_type=refresh_token',
-        `refresh_token=${this.cache.token.refreshToken}`,
-        `redirect_uri=${this.apiDomain}:${this.apiConfig.apiPort}/api/v1/user/oauth2/redirect`,
-      ].join('&'),
-      noAuth: true,
-      validResponseFunction: this.requestResponseValid,
-      headers: {
-        Authorization: this.apiConfig.authBasic,
-        Stamp: this.getStamp(this.apiConfig.appId, this.apiConfig.authCfb),
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    })
-    if (this.requestResponseValid(resp.resp, resp.json).valid) {
-      return {
-        authCookie: '',
-        accessToken: `Bearer ${resp.json.access_token}`,
-        refreshToken: this.cache.token.refreshToken, // we never recieve a new refresh token
-        expiry: Math.floor(Date.now() / 1000) + Number(resp.json.expires_in), // we only get a expireIn not a actual date
-        authId: await this.getDeviceId(),
-      }
-    }
-
-    const error = `Refresh Failed: ${JSON.stringify(resp.json)} request ${JSON.stringify(this.debugLastRequest)}`
-    if (this.config.debugLogging) this.logger.log(error)
-    return undefined
+    return await this.newRefreshTokens()
   }
 
   protected async getDeviceId(): Promise<string | undefined> {

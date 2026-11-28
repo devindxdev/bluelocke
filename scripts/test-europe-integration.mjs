@@ -6,8 +6,9 @@ import ts from 'typescript'
 import { runtime } from './auth-harness.mjs'
 
 const reviewed = JSON.parse(fs.readFileSync(new URL('./fixtures/europe-pr-3.json', import.meta.url), 'utf8'))
-for (const [file, hash] of Object.entries(reviewed.moduleHashes))
-  test(`${file}: integrated code matches reviewed PR #3`, () => {
+const kiaFix = JSON.parse(fs.readFileSync(new URL('./fixtures/europe-kia-auth.json', import.meta.url), 'utf8'))
+for (const [file, hash] of Object.entries({ ...reviewed.moduleHashes, ...kiaFix.moduleHashes }))
+  test(`${file}: integrated code matches the EU auth baseline`, () => {
     const source = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8')
     const ast = ts.createSourceFile('reviewed.ts', source, ts.ScriptTarget.Latest, true)
     const actual = crypto
@@ -43,21 +44,18 @@ test('Hyundai Europe dispatches to the PR login without the obsolete integration
   assert.equal(logins, 1)
 })
 
-test('Kia Europe keeps its original reset and KiaLogin sequence', async () => {
-  const { bl } = client('kia'),
-    calls = []
-  bl.request = async (props) => {
-    calls.push(props.url)
-    return { resp: { statusCode: 200 }, json: '', cookies: '' }
+test('Kia Europe uses OneApp login without the obsolete integration-info reset', async () => {
+  const { bl } = client('kia')
+  let logins = 0
+  bl.request = async () => {
+    throw Error('The obsolete session reset must not run for Kia')
   }
   bl.KiaLogin = async () => {
-    calls.push('KiaLogin')
+    logins++
     return token
   }
   assert.equal(await bl.login(), token)
-  assert.match(calls[0], /^https:\/\/prd\.eu-ccapi\.kia\.com:8080\/api\/v1\/user\/oauth2\/authorize\?/)
-  assert.equal(calls[1], 'KiaLogin')
-  assert.equal(calls.length, 2)
+  assert.equal(logins, 1)
 })
 
 for (const cached of [false, true])

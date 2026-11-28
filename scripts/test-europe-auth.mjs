@@ -37,7 +37,7 @@ after(() => rm(directory, { recursive: true, force: true }))
 const load = (name) => import(pathToFileURL(path.join(directory, `${name}.mjs`)))
 const { HyundaiEuropeAuth } = await load('auth')
 const { encryptPasswordWithRsaJwk } = await load('crypto')
-const { hyundaiAuthHeaders } = await load('fingerprint')
+const { hyundaiAuthHeaders, kiaAuthHeaders } = await load('fingerprint')
 const { Logger } = await load('logger')
 globalThis.UUID = { string: randomUUID }
 
@@ -85,9 +85,9 @@ function loginResponses(overrides = {}) {
   return replies
 }
 
-function expectedSignature(headers, body = '') {
+function expectedSignature(headers, body = '', secret = 'OsZDfDuCyVXyfqjCoA2JbX2MrLpGwNBC') {
   const identity = ['client-id', 'client-name', 'client-version', 'client-os-code'].map((key) => headers[key]).join('')
-  const key = `${identity}OsZDfDuCyVXyfqjCoA2JbX2MrLpGwNBC`
+  const key = identity + secret
   const message = identity + headers['client-os-version'] + headers['X-Timestamp'] + body.replace(/[ \t\n\v\f\r]/g, '')
   return createHmac('sha256', key).update(message).digest('hex')
 }
@@ -275,6 +275,23 @@ test('the bundled crypto runs without Node Buffer, Web Crypto or TextEncoder', a
   await build.close()
   const context = vm.createContext({ UUID: { string: randomUUID } })
   vm.runInContext(output[0].code, context)
-  const headers = context.Fingerprint.hyundaiAuthHeaders(deviceId, '+02:00', '{"token":"test"}')
-  assert.equal(headers['X-Fingerprint'], expectedSignature(headers, '{"token":"test"}'))
+  for (const [method, secret] of [
+    ['hyundaiAuthHeaders', 'OsZDfDuCyVXyfqjCoA2JbX2MrLpGwNBC'],
+    ['kiaAuthHeaders', 'yb4Z1n2nlKeukNilE7QEdbKB34nStPVa'],
+  ]) {
+    const body = '{ "token": "test\u00a0value\t\n" }'
+    const headers = context.Fingerprint[method](deviceId, '+02:00', body)
+    assert.equal(headers['X-Fingerprint'], expectedSignature(headers, body, secret))
+  }
+})
+
+test('Kia fingerprint uses its own identity and signing key', () => {
+  const body = '{ "token": "a b\t\r\n\v\f", "unicode": "a\u00a0b" }'
+  const headers = kiaAuthHeaders(deviceId, '+01:00', body)
+  assert.equal(headers['X-Fingerprint'], expectedSignature(headers, body, 'yb4Z1n2nlKeukNilE7QEdbKB34nStPVa'))
+  assert.notEqual(headers['X-Fingerprint'], expectedSignature(headers, body))
+  assert.equal(headers['client-name'], 'KiaEU')
+  assert.equal(headers['client-id'], 'com.kia.oneapp.eu')
+  assert.equal(headers['X-Brand'], 'Kia')
+  assert.equal(headers.timezone, '+01:00')
 })

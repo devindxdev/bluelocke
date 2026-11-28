@@ -27,9 +27,22 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { Buffer } from 'buffer'
 
 export function hyundaiAuthHeaders(deviceId: string, timezone: string, body = ''): Record<string, string> {
+  return oneAppAuthHeaders('hyundai', deviceId, timezone, body)
+}
+
+export function kiaAuthHeaders(deviceId: string, timezone: string, body = ''): Record<string, string> {
+  return oneAppAuthHeaders('kia', deviceId, timezone, body)
+}
+
+function oneAppAuthHeaders(
+  brand: 'hyundai' | 'kia',
+  deviceId: string,
+  timezone: string,
+  body: string,
+): Record<string, string> {
   const headers: Record<string, string> = {
-    'client-id': 'com.hyundai.oneapp.eu',
-    'client-name': 'HyundaiEU',
+    'client-id': `com.${brand}.oneapp.eu`,
+    'client-name': brand === 'kia' ? 'KiaEU' : 'HyundaiEU',
     'client-version': '1.4.0',
     'client-os-code': 'android',
     'client-os-version': '14',
@@ -39,7 +52,7 @@ export function hyundaiAuthHeaders(deviceId: string, timezone: string, body = ''
     locale: 'EN',
     timezone,
     'App-Request-Id': `${UUID.string().replaceAll('-', '').slice(0, 24).toUpperCase()}_${deviceId.replaceAll('-', '')}_AOS`,
-    'X-Brand': 'Hyundai',
+    'X-Brand': brand === 'kia' ? 'Kia' : 'Hyundai',
     'X-Region': 'eu',
     'X-Timestamp': Date.now().toString(),
     'User-Agent': 'okhttp/4.12.0',
@@ -49,7 +62,7 @@ export function hyundaiAuthHeaders(deviceId: string, timezone: string, body = ''
   const identity = ['client-id', 'client-name', 'client-version', 'client-os-code']
     .map((name) => headers[name])
     .join('')
-  const key = identity + 'OsZDfDuCyVXyfqjCoA2JbX2MrLpGwNBC'
+  const key = identity + (brand === 'kia' ? 'yb4Z1n2nlKeukNilE7QEdbKB34nStPVa' : 'OsZDfDuCyVXyfqjCoA2JbX2MrLpGwNBC')
   const message = identity + headers['client-os-version'] + headers['X-Timestamp'] + body.replace(/[ \t\n\v\f\r]/g, '')
   headers['X-Fingerprint'] = Buffer.from(hmac(sha256, Buffer.from(key), Buffer.from(message))).toString('hex')
   if (body) headers['Content-Type'] = 'application/json'

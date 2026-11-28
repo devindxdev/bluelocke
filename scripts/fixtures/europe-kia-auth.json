@@ -1,0 +1,21 @@
+{
+  "reason": "Kia EU now uses signed OneApp CCI token exchange and refresh, preserves the WebView and migrates existing token fields. Hyundai login and other regions retain their existing flows.",
+  "upstream": "https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/blob/866408d4e42841ecaf58eabe578a6c2d0b165408/hyundai_kia_connect_api/cci_fingerprint.py",
+  "authMethods": {
+    "constructor": "93f698875da247a1a30e82ad4177f99f8afa7d761bb91adfe5f7dc7a90dab68d",
+    "login": "5e80be6d51cb9601c4dba25f57cbc6191d255b30189004a3c2f557f45ef8ce1d",
+    "loginWithWebview": "08ebacbcfc4e5507e832be5174111a31e95dfe4c848dbd43162cdc58127a3708",
+    "KiaLogin": "48b6066319b129837f647017c2fc87a8b3c1a60aa13f9d20641351f2ba1d0b44",
+    "newRefreshTokens": "4df7036f1bf562ada68bb6a943c2ee0797c089ffea039d5e1b4bf3b538929bfd",
+    "refreshTokens": "c1877642ac5fcbdf4403d6ef9de745cf18fe5bac3b2fd97e7eafeb8d07692d6c"
+  },
+  "removedAuthMethods": [
+    "KiaDeviceRegistration",
+    "initKiaSession",
+    "tokenExchange"
+  ],
+  "moduleHashes": {
+    "src/lib/bluelink-regions/europe-fingerprint.ts": "d729b1d1291e0269218d97fb938ada5d399d73eed94ae2e2fb391151d04f60ba",
+    "src/lib/bluelink-regions/kia-europe-auth.ts": "a5ad5988b10294a4979b0ea153aebd548dfdcbaec61aba8126a0391e839b0b93"
+  }
+}

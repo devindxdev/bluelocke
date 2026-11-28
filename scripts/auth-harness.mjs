@@ -3,8 +3,10 @@ import path from 'node:path'
 import vm from 'node:vm'
 import Url from 'node:url'
 import { Buffer } from 'node:buffer'
+import { createRequire } from 'node:module'
 import ts from 'typescript'
 const ROOT = path.resolve(import.meta.dirname, '..')
+const nodeRequire = createRequire(import.meta.url)
 
 export function runtime({ background = false, siri = false, keys = new Map(), name = 'Blue locke' } = {}) {
   const h = { keys, requests: [], forms: [], confirmations: [], photoEdits: [], prompts: [], inputs: [], logs: [] }
@@ -50,6 +52,7 @@ export function runtime({ background = false, siri = false, keys = new Map(), na
     const require = (dep) => {
       if (dep === 'url') return { default: Url }
       if (dep === 'buffer') return { Buffer }
+      if (dep.startsWith('@noble/hashes/')) return nodeRequire(dep)
       if (dep.endsWith('/logger'))
         return {
           Logger: class {
@@ -83,7 +86,9 @@ export function runtime({ background = false, siri = false, keys = new Map(), na
         resolved === 'src/config.ts' ||
         /src\/lib\/bluelink-regions\/(base|canada|usa|usa-kia|europe|india|australia)\.ts$/.test(resolved) ||
         resolved === 'src/lib/log-sanitizer.ts' ||
-        resolved === 'src/lib/user-error.ts'
+        resolved === 'src/lib/user-error.ts' ||
+        resolved === 'src/lib/bluelink-regions/kia-europe-auth.ts' ||
+        resolved === 'src/lib/bluelink-regions/europe-fingerprint.ts'
       )
         return load(resolved)
       return {}

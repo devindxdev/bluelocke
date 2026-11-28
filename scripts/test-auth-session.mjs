@@ -9,13 +9,15 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/v1.24.4-auth.json')))
 const euPr = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/europe-pr-3.json')))
 const euDeviceRecovery = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/europe-device-recovery.json')))
+const euKiaAuth = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/europe-kia-auth.json')))
 const plain = (value) => JSON.parse(JSON.stringify(value))
 for (const [file, expected] of Object.entries(baseline.fingerprints)) {
-  test(`${file}: sign-in and cache methods match v1.24.4 except the reviewed EU PR and response validation`, () => {
+  test(`${file}: sign-in and cache methods match v1.24.4 except the EU auth fixes`, () => {
     const actual = authFingerprints(fs.readFileSync(path.join(ROOT, file), 'utf8'))
     const reviewed = file.endsWith('/europe.ts')
-      ? { ...expected, ...euPr.authMethods, ...euDeviceRecovery.authMethods }
+      ? { ...expected, ...euPr.authMethods, ...euDeviceRecovery.authMethods, ...euKiaAuth.authMethods }
       : expected
+    if (file.endsWith('/europe.ts')) for (const method of euKiaAuth.removedAuthMethods) delete reviewed[method]
     assert.deepEqual(actual, reviewed)
   })
 }
