@@ -1,6 +1,7 @@
 import { climateFahrenheit, remoteEngineDuration } from '../us-climate'
 import { UserFacingError } from '../user-error'
 import { getVehiclePhotoUrl } from '../vehicle-photo'
+import { reportedDoorLockState } from '../door-lock-state'
 import {
   Bluelink,
   BluelinkTokens,
@@ -347,6 +348,7 @@ export class BluelinkUSAKia extends Bluelink {
       remainingChargeTimeMins: remainingChargeTimeMins,
       range: this.getRangeFromStatus(status, true),
       locked: status?.doorLock ?? (this.cache ? this.cache.status.locked : false),
+      doorLockState: reportedDoorLockState(status),
       climate: status?.climate?.airCtrl ?? (this.cache ? this.cache.status.climate : false),
       soc: status?.evStatus?.batteryStatus ?? (this.cache ? this.cache.status.soc : 0),
       fuelLevel: fuelLevel,

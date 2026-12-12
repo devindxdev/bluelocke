@@ -3,7 +3,14 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import ts from 'typescript'
 
-const source = await readFile('src/lib/bluelink-regions/europe-status.ts', 'utf8')
+const helper = ts.transpileModule(await readFile('src/lib/door-lock-state.ts', 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText
+const helperUrl = `data:text/javascript;base64,${Buffer.from(helper).toString('base64')}`
+const source = (await readFile('src/lib/bluelink-regions/europe-status.ts', 'utf8')).replace(
+  "'../door-lock-state'",
+  JSON.stringify(helperUrl),
+)
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 })
@@ -40,6 +47,7 @@ function plugIn() {
 test('HEV status loads without ChargingInformation and reports fuel rather than charging support', () => {
   const status = europeCarStatus(hybrid(), updated, 'km')
   assert.equal(status.fuelLevel, 63)
+  assert.equal(status.doorLockState, 'locked')
   assert.equal(status.range, 710)
   assert.equal(status.odometer, 12345)
   assert.equal(status.twelveSoc, 83)
@@ -146,6 +154,15 @@ test('missing door sensors are not treated as proof that the car is locked', () 
   delete report.Cabin.Door
   assert.equal(europeCarStatus(report, updated, 'km').locked, false)
   assert.equal(europeCarStatus(report, updated, 'km', { locked: true }).locked, true)
+  assert.equal(europeCarStatus(report, updated, 'km', { locked: true }).doorLockState, 'unknown')
+})
+
+test('a partial EU door report cannot confirm all doors are locked', () => {
+  const report = hybrid()
+  delete report.Cabin.Door.Row2.Right.Lock
+  assert.equal(europeCarStatus(report, updated, 'km').doorLockState, 'unknown')
+  report.Cabin.Door.Row1.Driver.Open = 1
+  assert.equal(europeCarStatus(report, updated, 'km').doorLockState, 'unlocked')
 })
 
 test('missing HVAC, electronics, location and drivetrain branches are safe', () => {

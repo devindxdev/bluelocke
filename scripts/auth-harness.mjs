@@ -87,6 +87,7 @@ export function runtime({ background = false, siri = false, keys = new Map(), na
         /src\/lib\/bluelink-regions\/(base|canada|usa|usa-kia|europe|india|australia)\.ts$/.test(resolved) ||
         resolved === 'src/lib/log-sanitizer.ts' ||
         resolved === 'src/lib/user-error.ts' ||
+        resolved === 'src/lib/door-lock-state.ts' ||
         resolved === 'src/lib/bluelink-regions/kia-europe-auth.ts' ||
         resolved === 'src/lib/bluelink-regions/europe-fingerprint.ts'
       )
