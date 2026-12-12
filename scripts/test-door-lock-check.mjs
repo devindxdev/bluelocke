@@ -67,7 +67,7 @@ function shortcut() {
 }
 
 for (const [state, expected, message] of [
-  ['locked', 'true', 'All doors are reported locked.'],
+  ['locked', 'true', 'Locked all doors of your vehicle'],
   ['unlocked', 'false', 'One or more doors are reported unlocked or open.'],
   ['unknown', 'unknown', 'Unable to confirm the door locks. Refresh the vehicle status and check again.'],
 ]) {
@@ -89,7 +89,7 @@ test('lockchecker runs before the original checker and ignores the climate runni
   const h = shortcut()
   h.status.status.climate = true
   assert.equal(await h.run('LOCKCHECKER'), 'true')
-  assert.equal(await h.run('LoCkStAtUs'), 'All doors are reported locked.')
+  assert.equal(await h.run('LoCkStAtUs'), 'Locked all doors of your vehicle')
   h.status.status.locked = false
   assert.equal(await h.run('checker'), 'false')
   h.status.status.climate = false

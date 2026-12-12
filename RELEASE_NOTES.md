@@ -1,8 +1,10 @@
-# Bluelocke v1.27.2-beta.2 — Door-lock checks for Shortcuts
+# Bluelocke v1.27.2-beta.3 — Door-lock notification wording
+
+Changes the successful `lockstatus` notification to **“Locked all doors of your vehicle”**. Includes the door-lock checks from beta.2; the existing `checker` and `auto` commands retain their behavior.
 
 Adds two read-only Shortcut commands alongside the existing Auto-lock checker:
 
-- **`lockstatus`** returns a message ready for a notification: all doors reported locked, at least one door unlocked/open, or unable to confirm.
+- **`lockstatus`** returns a message ready for a notification: “Locked all doors of your vehicle”, at least one door unlocked/open, or unable to confirm.
 - **`lockchecker`** returns the text **`true`**, **`false`**, or **`unknown`** for your own If actions. Compare with the exact text; treat `unknown` as unable to confirm.
 
 Where the service supplies individual door sensors, all four lock readings are required for a locked confirmation. Other regions use their all-door lock flag. A failed or timed-out lookup, incomplete lock data, or a reported vehicle time older than two minutes produces `unknown` instead of a success notification. Checks use the vehicle service's latest report; updates can take time after a lock command.

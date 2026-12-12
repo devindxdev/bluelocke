@@ -162,7 +162,7 @@ Available in **v1.27.2-beta.2** and later betas. To show the latest door-lock re
 2. Set **Shortcut Input** to `lockstatus`.
 3. Add **Show Notification** underneath it. Use the **Run Script** result as the notification's text; you can use **Bluelocke** as the title.
 
-The message will say **All doors are reported locked**, **One or more doors are reported unlocked or open**, or **Unable to confirm the door locks**.
+In **v1.27.2-beta.3**, the message will say **Locked all doors of your vehicle**, **One or more doors are reported unlocked or open**, or **Unable to confirm the door locks**.
 
 To choose your own notification text with an **If** action, use `lockchecker` instead:
 

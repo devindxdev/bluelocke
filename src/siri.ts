@@ -294,7 +294,7 @@ async function lockChecker(bl: Bluelink): Promise<string> {
 async function lockStatus(bl: Bluelink): Promise<string> {
   switch (await checkDoorLocks(bl)) {
     case 'locked':
-      return 'All doors are reported locked.'
+      return 'Locked all doors of your vehicle'
     case 'unlocked':
       return 'One or more doors are reported unlocked or open.'
     default:
