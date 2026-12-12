@@ -1,4 +1,5 @@
 import { getVehiclePhotoUrl } from '../vehicle-photo'
+import { reportedDoorLockState } from '../door-lock-state'
 import {
   Bluelink,
   BluelinkTokens,
@@ -441,6 +442,7 @@ export class BluelinkAustralia extends Bluelink {
             ? this.cache.status.range
             : 0,
       locked: isLocked,
+      doorLockState: reportedDoorLockState(status),
       climate: Boolean((this.parseNumber(status?.Cabin?.HVAC?.Row1?.Driver?.Blower?.SpeedLevel) ?? 0) > 0),
       soc: typeof soc === 'number' ? soc : this.cache ? this.cache.status.soc : 0,
       fuelLevel,

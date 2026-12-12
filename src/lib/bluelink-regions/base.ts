@@ -1,4 +1,5 @@
 import { getCustomVehicleImage } from '../custom-vehicle-image'
+import { reportedDoorLockState, DoorLockState } from '../door-lock-state'
 import { loadApiVehiclePhoto } from '../vehicle-photo'
 import { registerLogSecrets } from '../log-sanitizer'
 import { UserFacingError } from '../user-error'
@@ -57,6 +58,7 @@ export interface BluelinkStatus {
   remainingChargeTimeMins: number
   range: number
   locked: boolean
+  doorLockState?: DoorLockState
   climate: boolean
   soc: number
   fuelLevel?: number
@@ -529,6 +531,7 @@ export class Bluelink {
       fuelLevel: this.getFuelLevelFromStatus(status) ?? (this.cache ? this.cache.status.fuelLevel : undefined),
       supportsChargeCommands: false,
       locked: status?.doorLock ?? (this.cache ? this.cache.status.locked : false),
+      doorLockState: reportedDoorLockState(status),
       climate: Boolean(
         typeof status?.airCtrlOn !== 'undefined'
           ? status.airCtrlOn

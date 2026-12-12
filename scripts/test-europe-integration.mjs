@@ -7,7 +7,12 @@ import { runtime } from './auth-harness.mjs'
 
 const reviewed = JSON.parse(fs.readFileSync(new URL('./fixtures/europe-pr-3.json', import.meta.url), 'utf8'))
 const kiaFix = JSON.parse(fs.readFileSync(new URL('./fixtures/europe-kia-auth.json', import.meta.url), 'utf8'))
-for (const [file, hash] of Object.entries({ ...reviewed.moduleHashes, ...kiaFix.moduleHashes }))
+const lockCheck = JSON.parse(fs.readFileSync(new URL('./fixtures/door-lock-check.json', import.meta.url), 'utf8'))
+for (const [file, hash] of Object.entries({
+  ...reviewed.moduleHashes,
+  ...kiaFix.moduleHashes,
+  ...lockCheck.moduleHashes,
+}))
   test(`${file}: integrated code matches the EU auth baseline`, () => {
     const source = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8')
     const ast = ts.createSourceFile('reviewed.ts', source, ts.ScriptTarget.Latest, true)
