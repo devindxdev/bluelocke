@@ -1,5 +1,4 @@
 import { getVehiclePhotoUrl } from '../vehicle-photo'
-import { reportedDoorLockState } from '../door-lock-state'
 import {
   Bluelink,
   BluelinkTokens,
@@ -410,7 +409,6 @@ export class BluelinkIndia extends Bluelink {
       remainingChargeTimeMins: remainingChargeTimeMins,
       range: this.getRangeFromStatus(status),
       locked: status.doorLock,
-      doorLockState: reportedDoorLockState(status),
       climate: status.airCtrlOn,
       soc: status.evStatus.batteryStatus,
       fuelLevel: fuelLevel,

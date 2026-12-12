@@ -2,11 +2,9 @@ import { getUserErrorMessage } from './lib/user-error'
 import { Config, CustomClimateConfig, ChargeLimitConfig, buildStandardClimateRequest, ClimateSeatSetting } from 'config'
 import { Bluelink, ClimateRequest, ChargeLimit, Status } from 'lib/bluelink-regions/base'
 import { getChargeCompletionString, getSiriLogger, sleep } from 'lib/util'
-import type { DoorLockState } from './lib/door-lock-state'
 
 const SHORTCUT_STATUS_TIMEOUT_MS = 4500
 const SHORTCUT_CACHE_FALLBACK_MAX_AGE_MS = 15 * 60 * 1000
-const DOOR_LOCK_REPORT_MAX_AGE_MS = 2 * 60 * 1000
 let debugSiriLogging = false
 
 function getErrorMessage(error: unknown, includeStack = false): string {
@@ -276,32 +274,6 @@ async function autoLockChecker(bl: Bluelink): Promise<string> {
   return isUnlocked && isNotRunning ? 'true' : 'false'
 }
 
-async function checkDoorLocks(bl: Bluelink): Promise<DoorLockState> {
-  // A confirmation must come from a service lookup, never a local cache fallback.
-  const result = await getShortcutStatus(bl)
-  if (!result?.status) return 'unknown'
-  const { doorLockState, lastRemoteStatusCheck } = result.status
-  const age = Date.now() - lastRemoteStatusCheck
-  if (!Number.isFinite(age) || age < -30_000 || age > DOOR_LOCK_REPORT_MAX_AGE_MS) return 'unknown'
-  return doorLockState === 'locked' || doorLockState === 'unlocked' ? doorLockState : 'unknown'
-}
-
-async function lockChecker(bl: Bluelink): Promise<string> {
-  const state = await checkDoorLocks(bl)
-  return state === 'locked' ? 'true' : state === 'unlocked' ? 'false' : 'unknown'
-}
-
-async function lockStatus(bl: Bluelink): Promise<string> {
-  switch (await checkDoorLocks(bl)) {
-    case 'locked':
-      return 'All doors are reported locked.'
-    case 'unlocked':
-      return 'One or more doors are reported unlocked or open.'
-    default:
-      return 'Unable to confirm the door locks. Refresh the vehicle status and check again.'
-  }
-}
-
 async function unlock(bl: Bluelink): Promise<string> {
   const status = bl.getCachedStatus()
   return await blRequest(
@@ -366,14 +338,6 @@ interface commandDetection {
 // Note order matters in this list, as we check a sentence for presence of words
 // and certain words contain sub-words. Hence "unlock" needs to be before "lock" etc
 const commandMap: commandDetection[] = [
-  {
-    words: ['lockchecker'],
-    function: lockChecker,
-  },
-  {
-    words: ['lockstatus'],
-    function: lockStatus,
-  },
   {
     words: ['status', 'remote'],
     function: getRemoteStatus,

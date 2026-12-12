@@ -153,27 +153,3 @@ The buttons above are the easiest way to get started. If you want to make your o
 3. Select **bluelocke** as the script.
 4. In **Shortcut Input**, enter what you want it to do, such as `lock` or `unlock`.
 5. Give the shortcut a name and tap it to try it.
-
-## Door-Lock Notifications (Beta)
-
-Available in **v1.27.2-beta.2** and later betas. To show the latest door-lock result as a notification:
-
-1. Add Scriptable's **Run Script** action and select **bluelocke**.
-2. Set **Shortcut Input** to `lockstatus`.
-3. Add **Show Notification** underneath it. Use the **Run Script** result as the notification's text; you can use **Bluelocke** as the title.
-
-The message will say **All doors are reported locked**, **One or more doors are reported unlocked or open**, or **Unable to confirm the door locks**.
-
-To choose your own notification text with an **If** action, use `lockchecker` instead:
-
-| Script result | Meaning |
-| --- | --- |
-| `true` | All doors are reported locked. |
-| `false` | At least one door is reported unlocked or open. |
-| `unknown` | The status lookup failed, timed out, the reported time is more than two minutes old, or the lock data is incomplete. |
-
-Compare the result with the text `true` or `false`; give `unknown` its own **Unable to confirm** notification. Where the vehicle supplies individual door sensors, all four lock readings are required for `true`. Other regions use the service's all-door lock flag.
-
-For a notification after Auto-lock, add a **Wait** action before the new check; start with 30 seconds to allow the vehicle service to update. Results describe the service's latest vehicle report. If it is too old or unavailable, refresh the vehicle status and try again.
-
-The existing `checker` command still answers whether Auto-lock should run. The new commands only check the locks. Apple's [Show Notification guide](https://support.apple.com/guide/shortcuts/apd2175adcab/ios) explains the notification action.

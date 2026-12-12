@@ -1,6 +1,0 @@
-{
-  "reason": "The EU status adapter now supplies a strict doorLockState for Shortcuts without falling back to previously cached lock readings. Existing display fields and authentication remain unchanged.",
-  "moduleHashes": {
-    "src/lib/bluelink-regions/europe-status.ts": "dae7186a9e7641e3c0dce295aef6f19d4424049b383585a3d4159742607fa7d0"
-  }
-}

@@ -1,5 +1,4 @@
 import type { BluelinkStatus } from './base'
-import { reportedDoorLockState } from '../door-lock-state'
 
 function parseNumber(value: unknown): number | undefined {
   if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined
@@ -62,7 +61,6 @@ export function europeCarStatus(
     remainingChargeTimeMins: remainingTime ?? cached?.remainingChargeTimeMins ?? 0,
     range: range !== undefined && range > 0 ? Math.floor(range) : (cached?.range ?? 0),
     locked: !anyDoorOpen && locked,
-    doorLockState: reportedDoorLockState(status),
     climate: blower !== undefined ? blower > 0 : (cached?.climate ?? false),
     soc: parsePercent(status.Green?.BatteryManagement?.BatteryRemain?.Ratio) ?? cached?.soc ?? 0,
     fuelLevel: parsePercent(status.Drivetrain?.FuelSystem?.FuelLevel) ?? cached?.fuelLevel,

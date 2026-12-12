@@ -50,7 +50,6 @@ function runtime(manufacturer = 'hyundai', { powertrain = 'ice', generation = 3,
     'src/config.ts',
     'src/lib/storage.ts',
     'src/lib/user-error.ts',
-    'src/lib/door-lock-state.ts',
     'src/lib/us-climate.ts',
     'src/lib/bluelink-regions/base.ts',
     'src/lib/bluelink-regions/usa.ts',
@@ -332,6 +331,7 @@ for (const manufacturer of ['hyundai', 'kia']) {
     assert.equal(result.data, updated)
     assert.equal(h.saves, 1)
   })
+
 }
 
 test('standard presets carry their current temperature unit to an already initialized client', () => {

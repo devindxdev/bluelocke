@@ -1,23 +1,18 @@
-# Bluelocke v1.27.2-beta.2 — Door-lock checks for Shortcuts
+# Bluelocke v1.27.2-beta.1 — Kia Europe sign-in test
 
-Adds two read-only Shortcut commands alongside the existing Auto-lock checker:
+Targets Kia Europe sign-in that shows “Login Successful” and then “Unable to load your vehicle,” with HTTP 400 in the debug logs. Updates Kia token exchange and refresh to use the current signed requests, reuses existing saved sessions, and gives clearer authentication errors.
 
-- **`lockstatus`** returns a message ready for a notification: all doors reported locked, at least one door unlocked/open, or unable to confirm.
-- **`lockchecker`** returns the text **`true`**, **`false`**, or **`unknown`** for your own If actions. Compare with the exact text; treat `unknown` as unable to confirm.
+Based on stable v1.27.1. This beta needs confirmation on a live Kia Europe account, including the reported Kia EV3 in Spain.
 
-Where the service supplies individual door sensors, all four lock readings are required for a locked confirmation. Other regions use their all-door lock flag. A failed or timed-out lookup, incomplete lock data, or a reported vehicle time older than two minutes produces `unknown` instead of a success notification. Checks use the vehicle service's latest report; updates can take time after a lock command.
+## Install and test
 
-## Add the notification
+1. Download the attached **bluelocke.js**.
+2. Replace all code in your existing Bluelocke script in Scriptable and save. **Keep the same script name** to reuse your account and settings.
+3. Run it directly in Scriptable with manufacturer **Kia** and region **Europe**, and complete sign-in if requested.
+4. Confirm **v1.27.2-beta.1** in About, check that the vehicle and status load, then run it again and refresh your widget.
 
-1. Download the attached **bluelocke.js**, replace the code in your existing Scriptable script, and keep its existing name and settings.
-2. In Shortcuts, add Scriptable's **Run Script**, choose **bluelocke**, and set **Shortcut Input** to **`lockstatus`**.
-3. Add **Show Notification** and use the **Run Script** result as its text. You can set the title to **Bluelocke**.
-4. To run this after Auto-lock, start with a **Wait 30 seconds** action before the new check, allowing time for the service to update. If the result is unable to confirm, refresh the vehicle status and check again.
+Please report whether sign-in and subsequent runs work. If it still fails, enable **Diagnostic logging** under **Settings → Help & Support → Troubleshooting**, reproduce it, and use **Share Debug Logs** to send fresh redacted logs.
 
-For custom notifications, use `lockchecker` and branch on `true`, `false`, and `unknown`. The existing `checker` still checks whether Auto-lock should run.
-
-Includes beta.1's Kia Europe sign-in and token-refresh fix. Based on stable v1.27.1; live Kia and iPhone Shortcut testing remains pending.
-
-Validation: **419 automated tests** pass, including all-door and partial reports, regional status parsing, stale data, timeouts, Shortcut command routing, notification text, and the existing Kia sign-in regressions. TypeScript, lint, production build, and generated-script syntax checks pass.
+Validation: all **385 automated tests** pass, including simulated Kia EV3 loading, existing-session refresh, signed requests, rejected token exchanges, and Hyundai regression checks. TypeScript, lint, production build, and generated-script syntax checks pass. Live Kia Europe testing is pending.
 
 This is a manually installed prerelease. The stable release remains **v1.27.1**.

@@ -252,7 +252,6 @@ export function uiHarness({ dark = false, electric = false, account = true, sett
     'src/lib/secure-url.ts',
     'src/lib/update-security.ts',
     'src/lib/user-error.ts',
-    'src/lib/door-lock-state.ts',
     'src/lib/log-sanitizer.ts',
     'src/lib/vehicle-photo.ts',
     'src/settings.ts',

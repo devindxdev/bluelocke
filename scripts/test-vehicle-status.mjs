@@ -22,12 +22,10 @@ function load(name) {
   if (modules.has(name)) return modules.get(name).exports
   const module = { exports: {} }
   modules.set(name, module)
-  const file = name === '../door-lock-state' ? 'src/lib/door-lock-state.ts' : `src/lib/bluelink-regions/${name}.ts`
-  const source = ts.transpileModule(fs.readFileSync(path.join(ROOT, file), 'utf8'), {
+  const source = ts.transpileModule(fs.readFileSync(path.join(ROOT, `src/lib/bluelink-regions/${name}.ts`), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
-  const require = (dependency) =>
-    dependency === './base' ? load('base') : dependency === '../door-lock-state' ? load(dependency) : {}
+  const require = (dependency) => (dependency === './base' ? load('base') : {})
   vm.runInContext(`(function(require, module, exports) {\n${source}\n})`, context)(require, module, module.exports)
   return module.exports
 }
@@ -91,7 +89,6 @@ for (const region of regions) {
     assert.equal(result.twelveSoc, 70)
     assert.equal(result.fuelLevel, 42)
     assert.equal(result.locked, true)
-    assert.equal(result.doorLockState, 'locked')
     assert.equal(result.supportsChargeCommands, false)
   })
 
@@ -154,14 +151,6 @@ for (const region of regions) {
     const missing = region.read(client(region), {})
     assert.equal(missing.range, 0)
     assert.equal(missing.twelveSoc, 0)
-  })
-
-  test(`${region.name}: missing current lock data cannot reuse a previous locked confirmation`, () => {
-    const cached = { locked: true, doorLockState: 'locked' }
-    for (const raw of [{}, { evStatus: evStatus({}) }]) {
-      assert.equal(region.read(client(region, cached), raw).doorLockState, 'unknown')
-    }
-    assert.equal(region.read(client(region, cached), { doorLock: false }).doorLockState, 'unlocked')
   })
 }
 
