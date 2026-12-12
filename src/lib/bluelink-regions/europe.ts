@@ -13,7 +13,7 @@ import {
 import { Config } from '../../config'
 import { isNotEmptyObject } from '../util'
 import { HyundaiEuropeAuth } from './hyundai-europe-auth'
-import { KiaEuropeAuth } from './kia-europe-auth'
+import { KiaAuthError, KiaEuropeAuth } from './kia-europe-auth'
 import { europeCarStatus } from './europe-status'
 import { UserFacingError } from '../user-error'
 
@@ -265,10 +265,19 @@ export class BluelinkEurope extends Bluelink {
 
   protected async newRefreshTokens(): Promise<BluelinkTokens | undefined> {
     if (!this.cache) return undefined
+    let hasRotatedSession = false
     try {
-      return await this.kiaAuthClient().refresh(this.cache.token)
+      return await this.kiaAuthClient().refresh(this.cache.token, (tokens) => {
+        hasRotatedSession = true
+        this.tokens = tokens
+        this.cache.token = tokens
+        this.saveCache()
+      })
     } catch (error) {
       if (this.config.debugLogging) this.logger.log(String(error))
+      // A service outage does not invalidate the user's login. Preserve any
+      // rotated credentials and let a later run retry without opening a WebView.
+      if (hasRotatedSession || (error instanceof KiaAuthError && error.retryable)) throw error
       return undefined
     }
   }

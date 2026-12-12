@@ -1,25 +1,20 @@
-# Bluelocke v1.27.2-beta.3 — Door-lock notification wording
+# Bluelocke v1.27.2-beta.4 — Kia Europe session recovery
 
-Changes the successful `lockstatus` notification to **“Locked all doors of your vehicle”**. Includes the door-lock checks from beta.2; the existing `checker` and `auto` commands retain their behavior.
+Fixes a reproducible session-recovery bug that can leave Kia Europe Shortcuts and widgets requiring another manual sign-in after a temporary service failure.
 
-Adds two read-only Shortcut commands alongside the existing Auto-lock checker:
+Bluelocke now saves renewed Kia credentials before requesting the vehicle-access token. If that second request fails or is interrupted, the next run can resume using the saved session. Network errors, timeouts, rate limits, and server errors no longer automatically open the manual Kia login page. Kia can still require a new sign-in if it explicitly rejects the saved refresh credentials.
 
-- **`lockstatus`** returns a message ready for a notification: “Locked all doors of your vehicle”, at least one door unlocked/open, or unable to confirm.
-- **`lockchecker`** returns the text **`true`**, **`false`**, or **`unknown`** for your own If actions. Compare with the exact text; treat `unknown` as unable to confirm.
+## Install and test
 
-Where the service supplies individual door sensors, all four lock readings are required for a locked confirmation. Other regions use their all-door lock flag. A failed or timed-out lookup, incomplete lock data, or a reported vehicle time older than two minutes produces `unknown` instead of a success notification. Checks use the vehicle service's latest report; updates can take time after a lock command.
+1. Download the attached **bluelocke.js** and replace the code in your existing Scriptable script. **Keep the same script name and settings**.
+2. Confirm **v1.27.2-beta.4** in About. If your session already needs a login, complete it once in Scriptable.
+3. Run your existing Shortcut, then run it again. Test it later as well, including after about an hour when the session may need renewing.
+4. If a run fails, note how long it was since the last successful run. Enable **Diagnostic logging** under **Settings → Help & Support → Troubleshooting**, reproduce the failure, and use **Share Debug Logs** to share fresh redacted logs **before signing in manually again**.
 
-## Add the notification
+This fixes a verified failure path in simulated requests. Logs from an affected live Kia account are still needed to confirm whether it explains the reported repeated login problem.
 
-1. Download the attached **bluelocke.js**, replace the code in your existing Scriptable script, and keep its existing name and settings.
-2. In Shortcuts, add Scriptable's **Run Script**, choose **bluelocke**, and set **Shortcut Input** to **`lockstatus`**.
-3. Add **Show Notification** and use the **Run Script** result as its text. You can set the title to **Bluelocke**.
-4. To run this after Auto-lock, start with a **Wait 30 seconds** action before the new check, allowing time for the service to update. If the result is unable to confirm, refresh the vehicle status and check again.
+Includes the earlier Kia sign-in fix and door-lock Shortcut commands. `lockstatus` retains **“Locked all doors of your vehicle”**. Existing `checker` and `auto` behavior is unchanged.
 
-For custom notifications, use `lockchecker` and branch on `true`, `false`, and `unknown`. The existing `checker` still checks whether Auto-lock should run.
-
-Includes beta.1's Kia Europe sign-in and token-refresh fix. Based on stable v1.27.1; live Kia and iPhone Shortcut testing remains pending.
-
-Validation: **419 automated tests** pass, including all-door and partial reports, regional status parsing, stale data, timeouts, Shortcut command routing, notification text, and the existing Kia sign-in regressions. TypeScript, lint, production build, and generated-script syntax checks pass.
+Validation: **428 automated tests** pass, including separate Shortcut/widget launches, interrupted refreshes, rotated-token persistence, retryable errors, explicitly rejected credentials, and existing authentication/Shortcut regressions. TypeScript, lint, build, and generated-script syntax checks pass.
 
 This is a manually installed prerelease. The stable release remains **v1.27.1**.

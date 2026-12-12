@@ -5,6 +5,16 @@ import Url from 'url'
 
 const CCI_HOST = 'https://cci-api-eu.kia.com'
 
+export class KiaAuthError extends UserFacingError {
+  constructor(
+    message: string,
+    public readonly retryable: boolean,
+  ) {
+    super(message)
+    this.name = 'KiaAuthError'
+  }
+}
+
 interface AuthResponse {
   resp: Record<string, any>
   json: any
@@ -43,15 +53,18 @@ export class KiaEuropeAuth {
         validResponseFunction: (resp) => ({ valid: resp.statusCode === 200, retry: false }),
       })
     } catch {
-      throw new UserFacingError('Could not connect to Kia authentication. Check your connection and try again.')
+      throw new KiaAuthError('Could not connect to Kia authentication. Check your connection and try again.', true)
     }
     if (response.resp.statusCode !== 200) {
       const code = response.json?.code
       const detail = typeof code === 'number' ? `, code ${code}` : ''
-      throw new UserFacingError(`Kia ${stage} failed (HTTP ${response.resp.statusCode}${detail}). Try again later.`)
+      throw new KiaAuthError(
+        `Kia ${stage} failed (HTTP ${response.resp.statusCode}${detail}). Try again later.`,
+        response.resp.statusCode === 408 || response.resp.statusCode === 429 || response.resp.statusCode >= 500,
+      )
     }
     if (!response.json || typeof response.json !== 'object' || Array.isArray(response.json)) {
-      throw new UserFacingError(`Kia returned an invalid ${stage} response. Try signing in again.`)
+      throw new KiaAuthError(`Kia returned an invalid ${stage} response. Try again later.`, true)
     }
     return response
   }
@@ -80,7 +93,10 @@ export class KiaEuropeAuth {
     return await this.exchange(deviceId, tokenFields(response.json))
   }
 
-  async refresh(cached: BluelinkTokens): Promise<BluelinkTokens | undefined> {
+  async refresh(
+    cached: BluelinkTokens,
+    saveRotatedSession?: (tokens: BluelinkTokens) => void,
+  ): Promise<BluelinkTokens | undefined> {
     const previous = cached.additionalTokens
     if (!cached.authId || !previous) return undefined
     // Read the original Kia WebView token names without resetting the cache.
@@ -92,6 +108,15 @@ export class KiaEuropeAuth {
       exchangeableRefreshToken: previous.exchangeableRefreshToken || previous.exchangeableRefresh,
     })
     if (!fields.accessToken || !fields.refreshToken || !fields.nonCcsToken) return undefined
+    if (previous.pendingCcsExchange === 'true') {
+      try {
+        return await this.exchange(cached.authId, fields)
+      } catch (error) {
+        // A temporary failure can be retried next run with this same session.
+        // If Kia rejects it, make one bounded attempt to refresh it below.
+        if (!(error instanceof KiaAuthError) || error.retryable) throw error
+      }
+    }
     const body = JSON.stringify(fields)
     const response = await this.send(
       {
@@ -109,6 +134,14 @@ export class KiaEuropeAuth {
       .find((cookie) => cookie.startsWith('t='))
       ?.slice(2)
     if (cookieToken) refreshed.exchangeableAccessToken = cookieToken
+    // The refresh token may be single-use. Save its replacement before the
+    // separate vehicle exchange, which can fail or outlive a Shortcut run.
+    saveRotatedSession?.({
+      ...cached,
+      refreshToken: refreshed.refreshToken!,
+      expiry: 0,
+      additionalTokens: { ...refreshed, pendingCcsExchange: 'true' },
+    })
     return await this.exchange(cached.authId, refreshed)
   }
 
